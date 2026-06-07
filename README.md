@@ -1,6 +1,6 @@
 # memory-api
 
-A minimal semantic memory store built with **Fastify**, **Postgres + pgvector**, and **Hugging Face** embeddings (`all-MiniLM-L6-v2`, 384 dimensions, free tier).
+A minimal semantic memory store built with **Fastify**, **Postgres + pgvector**, and **Hugging Face** embeddings (`all-MiniLM-L6-v2`, 384 dimensions).
 
 ## Stack
 
@@ -8,7 +8,7 @@ A minimal semantic memory store built with **Fastify**, **Postgres + pgvector**,
 |------------|-------------------------------------|
 | API        | Fastify + TypeScript                |
 | Database   | Postgres 16 + pgvector              |
-| Embeddings | HuggingFace `all-MiniLM-L6-v2`     |
+| Embeddings | HuggingFace `all-MiniLM-L6-v2` via `@huggingface/inference` SDK |
 | Container  | Docker Compose                      |
 
 ---
@@ -179,6 +179,7 @@ CREATE INDEX memories_metadata_idx ON memories USING gin (metadata);
 
 ## Notes
 
-- **HuggingFace free tier** cold-starts on the first request (~5–10s). Subsequent requests are fast.
-- The IVFFlat index needs at least a few hundred rows to be useful; below that, Postgres falls back to a sequential scan automatically.
+- **Embeddings** are generated via the `@huggingface/inference` SDK, which routes through `router.huggingface.co`. The old `api-inference.huggingface.co` pipeline endpoint is no longer used.
+- **IVFFlat probes** — the search runs inside a transaction with `SET LOCAL ivfflat.probes = 100`, ensuring correct recall even on small datasets. As your dataset grows past ~10k rows you can tune this down for faster queries.
+- **IVFFlat vs HNSW** — IVFFlat requires enough rows to populate its lists; HNSW is a better choice for smaller datasets and generally higher recall. Consider migrating the index if you keep the dataset small.
 - Swap `all-MiniLM-L6-v2` for `BAAI/bge-large-en-v1.5` (1024 dims) if you need higher quality — update the `vector(384)` column and index accordingly.
